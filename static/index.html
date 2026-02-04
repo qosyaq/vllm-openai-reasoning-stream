@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>vLLM Reasoning Stream</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 100px;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .settings {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        select, input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        select:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #666;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .output {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            min-height: 200px;
+            max-height: 500px;
+            overflow-y: auto;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .output:empty::before {
+            content: "Ответ появится здесь...";
+            color: #999;
+            font-style: italic;
+        }
+
+        .reasoning {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+        }
+
+        .reasoning-header {
+            font-weight: 600;
+            color: #856404;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .reasoning-content {
+            color: #856404;
+            white-space: pre-wrap;
+        }
+
+        .content {
+            background: #d1ecf1;
+            border-left: 4px solid #17a2b8;
+            padding: 15px;
+            border-radius: 4px;
+        }
+
+        .content-header {
+            font-weight: 600;
+            color: #0c5460;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .content-text {
+            color: #0c5460;
+            white-space: pre-wrap;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            border-top-color: #856404;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .status {
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-weight: 500;
+        }
+
+        .status.loading {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .status.complete {
+            background: #e8f5e9;
+            color: #388e3c;
+        }
+
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 vLLM Reasoning Stream</h1>
+            <p>Интерактивный интерфейс для работы с моделью</p>
+        </div>
+
+        <div class="card">
+            <div class="input-group">
+                <label for="input">Ваш вопрос:</label>
+                <textarea id="input" placeholder="Введите ваш вопрос или промпт...">Explain quantum computing in simple terms</textarea>
+            </div>
+
+            <div class="settings">
+                <div class="input-group">
+                    <label for="reasoning-effort">Уровень reasoning:</label>
+                    <select id="reasoning-effort">
+                        <option value="low">Low (быстро)</option>
+                        <option value="medium" selected>Medium (оптимально)</option>
+                        <option value="high">High (детально)</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label for="api-base">API Base URL:</label>
+                    <input type="text" id="api-base" value="http://10.242.102.2:8001/v1">
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn-primary" id="submit-btn">Отправить</button>
+                <button class="btn-secondary" id="clear-btn">Очистить</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div id="output" class="output"></div>
+            <div id="status" class="status" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const inputEl = document.getElementById('input');
+        const reasoningEffortEl = document.getElementById('reasoning-effort');
+        const apiBaseEl = document.getElementById('api-base');
+        const submitBtn = document.getElementById('submit-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const outputEl = document.getElementById('output');
+        const statusEl = document.getElementById('status');
+
+        let reasoningBlock = null;
+        let contentBlock = null;
+
+        submitBtn.addEventListener('click', async () => {
+            const userInput = inputEl.value.trim();
+            if (!userInput) {
+                alert('Пожалуйста, введите вопрос');
+                return;
+            }
+
+            // Clear previous output
+            outputEl.innerHTML = '';
+            reasoningBlock = null;
+            contentBlock = null;
+
+            // Disable button
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Обработка...';
+
+            // Show loading status
+            showStatus('loading', 'Подключение к модели...');
+
+            try {
+                const response = await fetch('/inference', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_input: userInput,
+                        reasoning_effort: reasoningEffortEl.value,
+                        openai_api_base: apiBaseEl.value,
+                    }),
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                showStatus('loading', 'Получение ответа...');
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const dataStr = line.slice(6);
+                            try {
+                                const data = JSON.parse(dataStr);
+
+                                if (data.type === 'reasoning') {
+                                    if (!reasoningBlock) {
+                                        reasoningBlock = createReasoningBlock();
+                                        outputEl.appendChild(reasoningBlock);
+                                    }
+                                    appendToReasoning(data.content);
+                                } else if (data.type === 'content') {
+                                    if (!contentBlock) {
+                                        contentBlock = createContentBlock();
+                                        outputEl.appendChild(contentBlock);
+                                    }
+                                    appendToContent(data.content);
+                                }
+                            } catch (e) {
+                                console.error('Parse error:', e);
+                            }
+                        }
+                    }
+                }
+
+                showStatus('complete', '✓ Готово!');
+                setTimeout(() => statusEl.style.display = 'none', 3000);
+
+            } catch (error) {
+                console.error('Error:', error);
+                showStatus('error', `Ошибка: ${error.message}`);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Отправить';
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            outputEl.innerHTML = '';
+            reasoningBlock = null;
+            contentBlock = null;
+            statusEl.style.display = 'none';
+        });
+
+        function createReasoningBlock() {
+            const block = document.createElement('div');
+            block.className = 'reasoning';
+            block.innerHTML = `
+                <div class="reasoning-header">
+                    <span class="spinner"></span>
+                    <span>Reasoning процесс</span>
+                </div>
+                <div class="reasoning-content"></div>
+            `;
+            return block;
+        }
+
+        function createContentBlock() {
+            const block = document.createElement('div');
+            block.className = 'content';
+            block.innerHTML = `
+                <div class="content-header">
+                    💡 Ответ
+                </div>
+                <div class="content-text"></div>
+            `;
+            return block;
+        }
+
+        function appendToReasoning(text) {
+            const contentDiv = reasoningBlock.querySelector('.reasoning-content');
+            contentDiv.textContent += text;
+        }
+
+        function appendToContent(text) {
+            const contentDiv = contentBlock.querySelector('.content-text');
+            contentDiv.textContent += text;
+        }
+
+        function showStatus(type, message) {
+            statusEl.className = `status ${type}`;
+            statusEl.textContent = message;
+            statusEl.style.display = 'block';
+        }
+
+        // Allow submit on Enter+Ctrl
+        inputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                e.preventDefault();
+                submitBtn.click();
+            }
+        });
+    </script>
+</body>
+</html>
